@@ -64,3 +64,5 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      # Prometheus CRD'si 256KB annotation sınırını aştığı için server-side apply gerekir.
+      - ServerSideApply=true
