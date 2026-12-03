@@ -1,0 +1,83 @@
+name: promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Source environment
+        type: choice
+        options: [dev, staging]
+        required: true
+      to:
+        description: Target environment
+        type: choice
+        options: [staging, prod]
+        required: true
+      image_tag:
+        description: Optional image tag override (defaults to the source environment)
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  promote:
+    name: promote
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.to == 'prod' && 'production' || 'staging' }}
+    steps:
+      - name: Validate transition
+        run: |
+          case "${{ inputs.from }}->${{ inputs.to }}" in
+            dev-\>staging|staging-\>prod) ;;
+            *) echo "Invalid transition: ${{ inputs.from }} -> ${{ inputs.to }}"; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Install yq
+        run: |
+          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
+
+      - name: Create promotion branch
+        env:
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          TAG="${IMAGE_TAG:-$(yq '.image.tag' "environments/${FROM}/values.yaml")}"
+          DIGEST="$(yq '.image.digest' "environments/${FROM}/values.yaml")"
+
+          echo "Promoting ${TAG} (${DIGEST}) from ${FROM} to ${TO}"
+
+          yq -i ".image.tag = \"${TAG}\" | .image.digest = \"${DIGEST}\"" "environments/${TO}/values.yaml"
+
+          BRANCH="promote/${FROM}-to-${TO}-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "${BRANCH}"
+          git add "environments/${TO}/values.yaml"
+          git commit -m "promote(${TO}): demo-app ${TAG} from ${FROM}"
+          git push origin "${BRANCH}"
+
+          echo "BRANCH=${BRANCH}" >> "$GITHUB_ENV"
+
+      - name: Open pull request
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+        run: |
+          gh pr create \
+            --base main \
+            --head "${BRANCH}" \
+            --title "promote(${TO}): demo-app from ${FROM}" \
+            --body "Promotes the demo-app image from \`${FROM}\` to \`${TO}\`.
+
+          This PR was created by the \`promote\` workflow. Review the diff, wait for the \`validate\` checks, then merge." \
+            --label promotion

@@ -1,0 +1,5 @@
+.git
+*.md
+demo-app
+*.exe
+coverage.out

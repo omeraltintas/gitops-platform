@@ -1,0 +1,24 @@
+fullnameOverride: demo-app
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/omeraltintas/demo-app
+  tag: latest
+  digest: ""
+
+strategy:
+  type: deployment
+
+env:
+  APP_ENV: dev
+  FAIL_RATE: "0"
+
+ingress:
+  host: dev.192.168.56.20.nip.io
+
+serviceMonitor:
+  enabled: true
+
+loadgen:
+  enabled: false

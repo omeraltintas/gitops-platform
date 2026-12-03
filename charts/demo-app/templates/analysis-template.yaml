@@ -1,0 +1,32 @@
+{{- if eq .Values.strategy.type "canary" }}
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ include "demo-app.fullname" . }}-success-rate
+  labels:
+    {{- include "demo-app.labels" . | nindent 4 }}
+spec:
+  metrics:
+    - name: success-rate
+      interval: {{ .Values.strategy.canary.analysis.interval }}
+      count: {{ .Values.strategy.canary.analysis.count }}
+      successCondition: result[0] >= {{ .Values.strategy.canary.analysis.successRateThreshold }}
+      failureLimit: {{ .Values.strategy.canary.analysis.failureLimit }}
+      provider:
+        prometheus:
+          address: {{ .Values.strategy.canary.analysis.prometheusAddress }}
+          query: |
+            sum(rate(demo_app_http_requests_total{namespace="{{ .Release.Namespace }}",code!~"5.."}[2m]))
+            /
+            sum(rate(demo_app_http_requests_total{namespace="{{ .Release.Namespace }}"}[2m]))
+    - name: latency-p95
+      interval: {{ .Values.strategy.canary.analysis.interval }}
+      count: {{ .Values.strategy.canary.analysis.count }}
+      successCondition: result[0] < {{ .Values.strategy.canary.analysis.latencyP95Threshold }}
+      failureLimit: {{ .Values.strategy.canary.analysis.failureLimit }}
+      provider:
+        prometheus:
+          address: {{ .Values.strategy.canary.analysis.prometheusAddress }}
+          query: |
+            histogram_quantile(0.95, sum(rate(demo_app_http_request_duration_seconds_bucket{namespace="{{ .Release.Namespace }}"}[2m])) by (le))
+{{- end }}

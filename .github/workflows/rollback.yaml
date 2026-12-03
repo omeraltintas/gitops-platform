@@ -1,0 +1,66 @@
+name: rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to roll back
+        type: choice
+        options: [dev, staging, prod]
+        required: true
+      commit:
+        description: Commit SHA to revert (defaults to the last bump/promotion for the environment)
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  rollback:
+    name: rollback
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Revert the offending commit
+        env:
+          ENV: ${{ inputs.environment }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if [ -n "${COMMIT}" ]; then
+            TARGET="${COMMIT}"
+          else
+            TARGET="$(git log --grep="chore(${ENV}): bump\|promote(${ENV})" --format=%H -n 1)"
+          fi
+
+          if [ -z "${TARGET}" ]; then
+            echo "No matching commit found for ${ENV}."
+            exit 1
+          fi
+
+          echo "Reverting ${TARGET}"
+          git revert --no-edit "${TARGET}"
+
+          BRANCH="rollback/${ENV}-${GITHUB_RUN_ID}"
+          git checkout -b "${BRANCH}"
+          git push origin "${BRANCH}"
+          echo "BRANCH=${BRANCH}" >> "$GITHUB_ENV"
+
+      - name: Open pull request
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
+          ENV: ${{ inputs.environment }}
+        run: |
+          gh pr create \
+            --base main \
+            --head "${BRANCH}" \
+            --title "rollback(${ENV}): revert last demo-app change" \
+            --body "Reverts the last demo-app change in \`${ENV}\` so Argo CD can return to a healthy revision." \
+            --label rollback

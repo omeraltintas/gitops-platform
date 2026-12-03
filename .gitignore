@@ -1,0 +1,18 @@
+# Go
+apps/demo-app/demo-app
+apps/demo-app/*.exe
+*.test
+coverage.out
+
+# Helm
+charts/**/charts/
+*.tgz
+
+# Local
+.env
+.env.*
+.DS_Store
+*.log
+
+# Kubernetes
+kubeconfig*

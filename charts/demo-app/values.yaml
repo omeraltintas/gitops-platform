@@ -1,0 +1,113 @@
+nameOverride: ""
+fullnameOverride: demo-app
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/omeraltintas/demo-app
+  tag: latest
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+strategy:
+  type: deployment
+  canary:
+    steps:
+      - setWeight: 20
+      - pause:
+          duration: 60s
+      - analysis:
+          templates:
+            - templateName: demo-app-success-rate
+      - setWeight: 50
+      - pause:
+          duration: 60s
+      - analysis:
+          templates:
+            - templateName: demo-app-success-rate
+      - setWeight: 100
+    analysis:
+      prometheusAddress: http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090
+      successRateThreshold: "0.95"
+      latencyP95Threshold: "0.5"
+      interval: 30s
+      count: 5
+      failureLimit: 2
+
+env:
+  APP_ENV: dev
+  FAIL_RATE: "0"
+  LOG_LEVEL: info
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: true
+  className: nginx
+  host: demo.192.168.56.20.nip.io
+  annotations: {}
+
+serviceMonitor:
+  enabled: true
+  interval: 15s
+  path: /metrics
+  labels:
+    release: monitoring
+
+loadgen:
+  enabled: false
+  image: fortio/fortio:latest
+  qps: "20"
+  duration: "0s"
+  url: http://demo-app/
+  host: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi
+
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: http
+  initialDelaySeconds: 3
+  periodSeconds: 10
+
+readinessProbe:
+  httpGet:
+    path: /readyz
+    port: http
+  initialDelaySeconds: 3
+  periodSeconds: 5
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

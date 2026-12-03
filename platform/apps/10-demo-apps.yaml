@@ -1,0 +1,50 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: demo-apps
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: https://github.com/omeraltintas/gitops-platform.git
+        revision: main
+        directories:
+          - path: environments/*
+  template:
+    metadata:
+      name: 'demo-{{.path.basename}}'
+      labels:
+        app.kubernetes.io/part-of: demo-app
+        environment: '{{.path.basename}}'
+    spec:
+      project: default
+      sources:
+        - repoURL: https://github.com/omeraltintas/gitops-platform.git
+          targetRevision: main
+          path: charts/demo-app
+          helm:
+            valueFiles:
+              - $values/environments/{{.path.basename}}/values.yaml
+        - repoURL: https://github.com/omeraltintas/gitops-platform.git
+          targetRevision: main
+          ref: values
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{.path.basename}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - SkipDryRunOnMissingResource=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 3m
