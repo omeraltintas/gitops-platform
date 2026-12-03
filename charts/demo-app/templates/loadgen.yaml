@@ -18,6 +18,25 @@ spec:
         app.kubernetes.io/name: {{ include "demo-app.name" . }}-loadgen
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
+      initContainers:
+        - name: wait-for-ingress
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              host={{ (urlParse .Values.loadgen.url).host }}
+              port={{ (urlParse .Values.loadgen.url).port | default "80" }}
+              until nc -z "$host" "$port"; do
+                echo "waiting for $host:$port"; sleep 5;
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 50m
+              memory: 32Mi
       containers:
         - name: fortio
           image: {{ .Values.loadgen.image }}
