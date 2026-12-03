@@ -2,8 +2,8 @@ fullnameOverride: demo-app
 replicaCount: 1
 image:
   repository: ghcr.io/omeraltintas/demo-app
-  tag: sha-f005ab9
-  digest: "sha256:eb9d469bb6c0144c58f369de6860cfb18f6e9b44988f548b9234e84e171886d2"
+  tag: sha-323f679
+  digest: "sha256:5fe17d8c27fb8726cd599dcd5712939cfc1c7fb757bf6ca7215df9204b2c3479"
 strategy:
   type: deployment
 env:
