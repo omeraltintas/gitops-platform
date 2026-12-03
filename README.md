@@ -61,16 +61,36 @@ docs/                   mimari, runbook, demo script
 | staging | `staging` | otomatik | dev → staging PR |
 | prod | `prod` | otomatik | staging → prod PR + onay |
 
+## Hızlı bağlantılar
+
+| Ne | Adres |
+|---|---|
+| Argo CD | https://argocd.192.168.56.20.nip.io |
+| Grafana | http://grafana.192.168.56.20.nip.io |
+| dev / staging / prod | `http://<ortam>.192.168.56.20.nip.io` |
+
+```bash
+export KUBECONFIG=~/.kube/config-gitops
+argocd app list
+```
+
+## Dokümantasyon
+
+- [Mimari](docs/architecture.md) — bileşenler, sync dalgaları, ortam stratejisi
+- [Bootstrap](docs/bootstrap.md) — sıfırdan kurulum adımları
+- [Runbook](docs/runbook.md) — erişim, sağlık kontrolü, sorun giderme
+- [Demo](docs/demo.md) — dört senaryonun adım adım anlatımı
+
 ## Durum
 
 - [x] Proje iskeleti
-- [ ] k3s + Argo CD bootstrap
-- [ ] Demo uygulama ve Helm chart
-- [ ] CI / image update
-- [ ] PR tabanlı terfi
-- [ ] Canary + otomatik rollback
-- [ ] Drift detection ve bildirim
-- [ ] Dokümantasyon ve demo videosu
+- [x] k3s + Argo CD bootstrap
+- [x] Demo uygulama ve Helm chart
+- [x] CI / image update
+- [x] PR tabanlı terfi
+- [x] Canary + otomatik rollback
+- [x] Drift detection
+- [x] Dokümantasyon
 
 ## Lisans
 
