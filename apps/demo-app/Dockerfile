@@ -17,6 +17,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/demo-app /demo-app
-USER nonroot:nonroot
+# Numeric UID/GID: runAsNonRoot doğrulaması isimle çalışmaz, sayı ister.
+USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/demo-app"]
