@@ -94,6 +94,7 @@ jobs:
         env:
           SHORT_SHA: ${{ needs.build.outputs.short_sha }}
           DIGEST: ${{ needs.build.outputs.digest }}
+          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
         run: |
           yq -i ".image.tag = \"sha-${SHORT_SHA}\" | .image.digest = \"${DIGEST}\"" environments/dev/values.yaml
 
@@ -102,8 +103,19 @@ jobs:
             exit 0
           fi
 
+          BRANCH="chore/dev-${SHORT_SHA}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "${BRANCH}"
           git add environments/dev/values.yaml
-          git commit -m "chore(dev): bump demo-app to sha-${SHORT_SHA} [skip ci]"
-          git push origin main
+          git commit -m "chore(dev): bump demo-app to sha-${SHORT_SHA}"
+          git push origin "${BRANCH}"
+
+          gh pr create \
+            --base main \
+            --head "${BRANCH}" \
+            --title "chore(dev): bump demo-app to sha-${SHORT_SHA}" \
+            --body "Automated image update for the dev environment. Argo CD will sync once this is merged." \
+            --label image-update
+
+          gh pr merge "${BRANCH}" --auto --squash --delete-branch

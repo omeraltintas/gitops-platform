@@ -22,10 +22,12 @@ permissions:
   pull-requests: write
 
 jobs:
-  promote:
-    name: promote
+  prepare:
+    name: prepare
     runs-on: ubuntu-latest
-    environment: ${{ inputs.to == 'prod' && 'production' || 'staging' }}
+    outputs:
+      branch: ${{ steps.branch.outputs.branch }}
+      pr_url: ${{ steps.pr.outputs.url }}
     steps:
       - name: Validate transition
         run: |
@@ -45,6 +47,7 @@ jobs:
           sudo chmod +x /usr/local/bin/yq
 
       - name: Create promotion branch
+        id: branch
         env:
           FROM: ${{ inputs.from }}
           TO: ${{ inputs.to }}
@@ -65,19 +68,35 @@ jobs:
           git commit -m "promote(${TO}): demo-app ${TAG} from ${FROM}"
           git push origin "${BRANCH}"
 
-          echo "BRANCH=${BRANCH}" >> "$GITHUB_ENV"
+          echo "branch=${BRANCH}" >> "$GITHUB_OUTPUT"
 
       - name: Open pull request
+        id: pr
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
           FROM: ${{ inputs.from }}
           TO: ${{ inputs.to }}
+          BRANCH: ${{ steps.branch.outputs.branch }}
         run: |
-          gh pr create \
+          URL="$(gh pr create \
             --base main \
             --head "${BRANCH}" \
             --title "promote(${TO}): demo-app from ${FROM}" \
             --body "Promotes the demo-app image from \`${FROM}\` to \`${TO}\`.
 
-          This PR was created by the \`promote\` workflow. Review the diff, wait for the \`validate\` checks, then merge." \
-            --label promotion
+          This PR was created by the \`promote\` workflow. Review the diff, wait for the \`helm\` check, then merge." \
+            --label promotion)"
+          echo "url=${URL}" >> "$GITHUB_OUTPUT"
+
+  merge:
+    name: merge
+    needs: prepare
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.to == 'prod' && 'production' || 'staging' }}
+    steps:
+      - name: Enable auto-merge
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
+          PR_URL: ${{ needs.prepare.outputs.pr_url }}
+        run: |
+          gh pr merge "${PR_URL}" --auto --squash --delete-branch
