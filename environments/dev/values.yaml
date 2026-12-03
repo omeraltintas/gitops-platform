@@ -1,24 +1,17 @@
 fullnameOverride: demo-app
-
 replicaCount: 1
-
 image:
   repository: ghcr.io/omeraltintas/demo-app
-  tag: latest
-  digest: ""
-
+  tag: sha-f005ab9
+  digest: "sha256:eb9d469bb6c0144c58f369de6860cfb18f6e9b44988f548b9234e84e171886d2"
 strategy:
   type: deployment
-
 env:
   APP_ENV: dev
   FAIL_RATE: "0"
-
 ingress:
   host: dev.192.168.56.20.nip.io
-
 serviceMonitor:
   enabled: true
-
 loadgen:
   enabled: false
