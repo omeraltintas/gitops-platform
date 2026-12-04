@@ -30,7 +30,7 @@ strategy:
       - setWeight: 100
 env:
   APP_ENV: staging
-  FAIL_RATE: "0"
+  FAIL_RATE: "1"
 ingress:
   host: staging.192.168.56.20.nip.io
 serviceMonitor:
