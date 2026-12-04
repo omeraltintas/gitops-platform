@@ -81,6 +81,54 @@ kubectl -n argocd get application demo-prod -o jsonpath='{.spec.syncPolicy}'
 
 Kapalıysa `platform/apps/10-demo-apps.yaml` düzeltilip merge edilmeli.
 
+### Monitoring sürekli `OutOfSync` (Grafana rastgele secret)
+
+`kube-prometheus-stack` içindeki Grafana chart'ı `adminPassword` boşsa her render'da
+rastgele bir parola üretir. Bu, `Secret/monitoring-grafana` verisini ve
+`Deployment/monitoring-grafana` üzerindeki `checksum/secret` annotation'ını sürekli
+değiştirir. Sonuç: Argo CD her karşılaştırmada `OutOfSync` görür, `selfHeal` tekrar
+sync eder, PreSync hook'ları yeniden çalışır ve bu döngü CPU tüketimini artırır.
+
+Çözüm `platform/apps/02-monitoring.yaml` içinde uygulanır:
+
+```yaml
+ignoreDifferences:
+  - group: ""
+    kind: Secret
+    name: monitoring-grafana
+    jsonPointers:
+      - /data
+  - group: apps
+    kind: Deployment
+    name: monitoring-grafana
+    jsonPointers:
+      - /spec/template/metadata/annotations/checksum~1secret
+syncPolicy:
+  syncOptions:
+    - RespectIgnoreDifferences=true
+```
+
+Doğrulama:
+
+```bash
+kubectl -n argocd get application monitoring \
+  -o jsonpath='{.status.sync.status} {.status.health.status}'
+```
+
+### Sync operasyonu `waiting for healthy state` ile takılıyor
+
+Bazen app `Synced/Healthy` olsa da `operationState.phase` `Running` kalır. Takılı
+operasyonu temizle:
+
+```bash
+kubectl -n argocd patch application monitoring --type merge -p '{"operation":null}'
+kubectl -n argocd patch application monitoring --type merge -p '{"status":{"operationState":null}}'
+kubectl -n argocd annotate application monitoring argocd.argoproj.io/refresh=normal --overwrite
+```
+
+`operationState` kozmetiktir; app `Synced/Healthy` ise yeni sync'ler genelde
+etkilenmez, ancak temiz tutmak için yukarıdaki patch'i uygula.
+
 ## Bakım
 
 ### Yeni ortam ekleme
