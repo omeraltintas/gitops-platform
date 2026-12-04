@@ -58,6 +58,21 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
+  # Grafana chart'ı admin parolasını her render'da rastgele üretir. Bu, Secret ve
+  # Deployment'taki checksum/secret alanlarını sürekli değiştirir; Argo her seferinde
+  # OutOfSync görüp selfHeal ile yeniden sync eder ve PreSync hook'ları sonsuz döngüde
+  # yeniden çalışır. Bu alanları karşılaştırmadan hariç tutuyoruz.
+  ignoreDifferences:
+    - group: ""
+      kind: Secret
+      name: monitoring-grafana
+      jsonPointers:
+        - /data
+    - group: apps
+      kind: Deployment
+      name: monitoring-grafana
+      jsonPointers:
+        - /spec/template/metadata/annotations/checksum~1secret
   syncPolicy:
     automated:
       prune: true
@@ -66,3 +81,5 @@ spec:
       - CreateNamespace=true
       # Prometheus CRD'si 256KB annotation sınırını aştığı için server-side apply gerekir.
       - ServerSideApply=true
+      # ignoreDifferences listesindeki alanları sync sırasında canlıda koru.
+      - RespectIgnoreDifferences=true
