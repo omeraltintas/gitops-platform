@@ -72,15 +72,17 @@ argocd app list
 
 **Amaç:** Kötü sürümün otomatik geri alınması.
 
-1. Staging'de hata oranını yükselt:
+1. `environments/staging/values.yaml` içinde hata oranını `"1"` yap ve PR aç:
 
-   ```bash
-   kubectl -n staging set env deploy/demo-app FAIL_RATE=0.8
+   ```yaml
+   env:
+     APP_ENV: staging
+     FAIL_RATE: "1"
    ```
 
-   > Bu manuel değişiklik self-heal ile geri alınır; kalıcı senaryo için değeri `environments/staging/values.yaml` içinde değiştirip PR aç.
+   > Manuel `kubectl set env` self-heal ile geri alınır; kalıcı senaryo için değeri Git üzerinden değiştir.
 
-2. Yeni bir imajla canary başlat (values'ta `FAIL_RATE: "0.8"` + yeni tag).
+2. PR `helm` check'inden geçince merge et. Argo CD yeni pod template'ini (env değişikliği) canary olarak yayına alır.
 
 3. İzle:
 
@@ -89,7 +91,13 @@ argocd app list
    kubectl argo rollouts -n staging get analysisrun
    ```
 
-4. Analiz başarısız olunca Rollout `Degraded` olur, canary trafiği stable'a döner ve `abort` kaydı görünür.
+4. Analiz başarısız olunca Rollout `Degraded` olur, canary RS 0'a iner ve stable sürüm trafiği almaya devam eder:
+
+   ```
+   RolloutAborted: ... Metric "success-rate" assessed Failed due to failed (3) > failureLimit (2)
+   ```
+
+5. Git'te `FAIL_RATE` değerini `"0"` yapıp PR'ı merge et; Rollout eski stabil revizyona döner ve `Healthy` olur.
 
 **Beklenen:** `AnalysisRun` `Failed`, Rollout stable revizyonda kalır, prod etkilenmez.
 
@@ -97,24 +105,20 @@ argocd app list
 
 **Amaç:** Cluster'daki manuel değişikliğin Git'e geri çekilmesi.
 
-1. Prod replica sayısını elle değiştir:
+1. Dev replica sayısını elle değiştir (Git'te 1):
 
    ```bash
-   kubectl -n prod scale deploy/demo-app --replicas=1
+   kubectl -n dev scale deploy/demo-app --replicas=4
    ```
 
-   > Prod'da `Rollout` olduğu için `kubectl argo rollouts -n prod set replicas demo-app 1` kullan.
-
-2. Argo CD UI'da `demo-prod` uygulaması `OutOfSync` olur.
-
-3. 60 sn içinde self-heal devreye girer ve replica sayısı Git'teki değere (3) döner:
+2. Anında `OutOfSync` görünür; self-heal birkaç saniye içinde devreye girer:
 
    ```bash
-   kubectl -n prod get rollout demo-app
-   argocd app get demo-prod
+   kubectl -n dev get deploy demo-app -o jsonpath='{.spec.replicas}'
+   kubectl -n argocd get application demo-dev
    ```
 
-**Beklenen:** UI'da `OutOfSync` → `Synced`, replica 3'e döner. Değişiklik log'da Argo CD kullanıcısı olarak görünür.
+**Beklenen:** `OutOfSync` → `Synced`, replica 4 → 1. Prod'da `Rollout` olduğu için aynı senaryo `kubectl argo rollouts -n prod set replicas demo-app 1` ile yapılır.
 
 ## Temizlik
 
